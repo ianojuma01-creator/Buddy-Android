@@ -69,3 +69,27 @@ elif "private fun cleanMessageBody" not in parser:
     raise SystemExit("Could not find parser insertion point.")
 parser_path.write_text(parser, encoding="utf-8")
 print("Applied R9 exact-contact priority and polite-command punctuation fixes.")
+
+router_path = root / "app/src/main/java/com/buddy/personalassistant/CommunicationRouter.kt"
+router = router_path.read_text(encoding="utf-8")
+old_lines = '''    fun activeLineLabels(context: Context): List<String> = runCatching {
+        context.getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList.orEmpty()
+            .sortedBy { it.simSlotIndex }.map { "Line ${it.simSlotIndex + 1}: ${it.displayName}" }
+    }.getOrDefault(emptyList())
+'''
+new_lines = '''    fun activeLineLabels(context: Context): List<String> {
+        if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            return emptyList()
+        }
+        return runCatching {
+            context.getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList.orEmpty()
+                .sortedBy { it.simSlotIndex }.map { "Line ${it.simSlotIndex + 1}: ${it.displayName}" }
+        }.getOrDefault(emptyList())
+    }
+'''
+if old_lines in router:
+    router = router.replace(old_lines, new_lines, 1)
+elif new_lines not in router:
+    raise SystemExit("Expected activeLineLabels implementation was not found; refusing to patch unknown source.")
+router_path.write_text(router, encoding="utf-8")
+print("Added an explicit READ_PHONE_STATE check before listing SIM lines.")
