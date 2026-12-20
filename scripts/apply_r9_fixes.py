@@ -93,3 +93,27 @@ elif new_lines not in router:
     raise SystemExit("Expected activeLineLabels implementation was not found; refusing to patch unknown source.")
 router_path.write_text(router, encoding="utf-8")
 print("Added an explicit READ_PHONE_STATE check before listing SIM lines.")
+
+# Android exposes userSelectedOutgoingPhoneAccount from API 29. On older
+# supported devices, only use a phone account when exactly one is available.
+router_path = root / "app/src/main/java/com/buddy/personalassistant/CommunicationRouter.kt"
+router = router_path.read_text(encoding="utf-8")
+old_account = """            val selected = if (line == null) {
+                telecom.userSelectedOutgoingPhoneAccount ?: handles.singleOrNull()
+            } else {
+"""
+new_account = """            val selected = if (line == null) {
+                // API 29+ exposes the user's selected outgoing account.
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    telecom.userSelectedOutgoingPhoneAccount ?: handles.singleOrNull()
+                } else {
+                    handles.singleOrNull()
+                }
+            } else {
+"""
+if old_account in router:
+    router = router.replace(old_account, new_account, 1)
+elif new_account not in router:
+    raise SystemExit("Expected default outgoing phone-account code was not found; refusing to patch unknown source.")
+router_path.write_text(router, encoding="utf-8")
+print("Added API 29 guard for user-selected call account.")
