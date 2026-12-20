@@ -2,6 +2,12 @@ name: Build Buddy R8 Android APKs
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Buddy_R8_Branded_Voice_Assistant.zip'
+      - '.github/workflows/build.yml'
 
 permissions:
   contents: read
@@ -44,13 +50,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_B64="$GITHUB_WORKSPACE/Buddy_R8_Branded_Voice_Assistant.zip.b64"
-          if [[ ! -f "$SOURCE_B64" ]]; then
-            echo 'Missing Buddy_R8_Branded_Voice_Assistant.zip.b64 in the repository root.'
+          SOURCE_ZIP="$GITHUB_WORKSPACE/Buddy_R8_Branded_Voice_Assistant.zip"
+          if [[ ! -f "$SOURCE_ZIP" ]]; then
+            echo 'Missing Buddy_R8_Branded_Voice_Assistant.zip in the repository root.'
             exit 1
           fi
-          SOURCE_ZIP="$RUNNER_TEMP/Buddy_R8_Branded_Voice_Assistant.zip"
-          base64 --decode "$SOURCE_B64" > "$SOURCE_ZIP"
           unzip -t "$SOURCE_ZIP"
           mkdir -p "$RUNNER_TEMP/buddy-source"
           unzip -q "$SOURCE_ZIP" -d "$RUNNER_TEMP/buddy-source"
@@ -78,4 +82,4 @@ jobs:
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
