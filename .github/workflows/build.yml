@@ -130,7 +130,18 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
+          set +e
           gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest lintDebug assembleDebug assembleRelease
+          build_status=$?
+          set -e
+          if [[ "$build_status" -ne 0 ]]; then
+            REPORT="$PROJECT_DIR/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
+            if [[ -f "$REPORT" ]]; then
+              echo "----- Full Android lint report -----"
+              cat "$REPORT"
+            fi
+          fi
+          exit "$build_status"
 
       - name: Verify APK outputs and calculate SHA-256 checksums
         shell: bash
