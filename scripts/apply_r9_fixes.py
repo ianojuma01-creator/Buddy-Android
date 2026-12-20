@@ -117,3 +117,20 @@ elif new_account not in router:
     raise SystemExit("Expected default outgoing phone-account code was not found; refusing to patch unknown source.")
 router_path.write_text(router, encoding="utf-8")
 print("Added API 29 guard for user-selected call account.")
+
+# SmsManager.createForSubscriptionId is API 31+. Retain explicit-SIM support
+# on earlier supported devices with the API 22 static factory.
+old_sms = "            val manager = subscription?.let { baseManager.createForSubscriptionId(it.subscriptionId) } ?: baseManager"
+new_sms = """            val manager = subscription?.let {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    baseManager.createForSubscriptionId(it.subscriptionId)
+                } else {
+                    SmsManager.getSmsManagerForSubscriptionId(it.subscriptionId)
+                }
+            } ?: baseManager"""
+if old_sms in router:
+    router = router.replace(old_sms, new_sms, 1)
+elif new_sms not in router:
+    raise SystemExit("Expected SMS manager selection code was not found; refusing to patch unknown source.")
+router_path.write_text(router, encoding="utf-8")
+print("Added API 31-compatible SMS manager selection.")
