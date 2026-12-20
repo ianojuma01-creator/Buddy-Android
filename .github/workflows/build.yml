@@ -10,7 +10,7 @@ on:
       - '.github/workflows/build.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -83,3 +83,16 @@ jobs:
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish installable Buddy R8 APK on GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: buddy-r8
+          name: Buddy R8 — Branded Voice Assistant
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
