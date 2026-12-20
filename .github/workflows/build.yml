@@ -7,7 +7,6 @@ on:
       - main
     paths:
       - 'Buddy_R9_Siri_Like_Assistant*.zip'
-      - '.github/workflows/build.yml'
 
 permissions:
   contents: write
