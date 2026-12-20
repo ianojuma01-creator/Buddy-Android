@@ -139,9 +139,9 @@ print("Added API 31-compatible SMS manager selection.")
 # installing Buddy on devices that do not have a cellular modem.
 manifest_path = root / "app/src/main/AndroidManifest.xml"
 manifest_text = manifest_path.read_text(encoding="utf-8")
-feature = '    <uses-feature android:name="android.hardware.telephony" android:required="false" />\\n'
+feature = '    <uses-feature android:name="android.hardware.telephony" android:required="false" />\n'
 if feature not in manifest_text:
-    marker = "    <queries>\\n"
+    marker = "    <queries>\n"
     if marker not in manifest_text:
         raise SystemExit("Could not find Android manifest insertion point for optional telephony feature.")
     manifest_text = manifest_text.replace(marker, feature + marker, 1)
