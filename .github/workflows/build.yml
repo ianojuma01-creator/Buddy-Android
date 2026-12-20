@@ -7,7 +7,6 @@ on:
       - main
     paths:
       - 'Buddy_R8_Branded_Voice_Assistant.zip'
-      - '.github/workflows/build.yml'
 
 permissions:
   contents: write
