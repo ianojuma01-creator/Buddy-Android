@@ -1,4 +1,4 @@
-name: Build Buddy R8 Android APKs
+name: Build Buddy R8.1 Android APKs
 
 on:
   workflow_dispatch:
@@ -11,9 +11,13 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: buddy-android-r8-build
+  cancel-in-progress: true
+
 jobs:
   android:
-    name: Test and build Buddy R8
+    name: Test and build Buddy R8.1
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -45,7 +49,7 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
-      - name: Verify and extract Buddy R8 source
+      - name: Verify and extract Buddy R8.1 source
         shell: bash
         run: |
           set -euo pipefail
@@ -62,36 +66,69 @@ jobs:
           test -f "$PROJECT_DIR/app/build.gradle.kts"
           test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           test -f "$PROJECT_DIR/CHANGELOG_R8.md"
+          test -f "$PROJECT_DIR/BUILD_AUDIT_R8.md"
           test -f "$PROJECT_DIR/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Using Buddy R8 project: $PROJECT_DIR"
+          echo "Using Buddy R8.1 project: $PROJECT_DIR"
 
-      - name: Run unit tests and assemble debug/release APKs
+      - name: Validate Android XML and release metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" <<'PY'
+          import pathlib, sys, xml.etree.ElementTree as ET
+          root = pathlib.Path(sys.argv[1])
+          for path in [root / "app/src/main/AndroidManifest.xml", *sorted((root / "app/src/main/res").rglob("*.xml"))]:
+              ET.parse(path)
+          gradle = (root / "app/build.gradle.kts").read_text()
+          assert "versionCode = 9" in gradle, "Unexpected Android versionCode"
+          assert 'versionName = "2.1.1-r8.1"' in gradle, "Unexpected Android versionName"
+          main = (root / "app/src/main/java/com/buddy/personalassistant/MainActivity.kt").read_text()
+          policy = (root / "app/src/main/java/com/buddy/personalassistant/AutonomyPolicy.kt").read_text()
+          assert "voiceQuickAction" not in main and "canUseVoiceQuickAction" not in policy, "Unsafe voice approval bypass found"
+          print("XML, version metadata and approval-bypass checks passed.")
+          PY
+
+      - name: Run unit tests, lint and assemble debug/release APKs
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest assembleDebug assembleRelease
+          gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest lintDebug assembleDebug assembleRelease
 
-      - name: Upload Buddy R8 APKs
+      - name: Verify APK outputs and calculate SHA-256 checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEBUG_APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_APK="$PROJECT_DIR/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$DEBUG_APK"
+          test -s "$RELEASE_APK"
+          sha256sum "$DEBUG_APK" "$RELEASE_APK" > "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
+          cat "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
+
+      - name: Upload Buddy R8.1 APKs
         uses: actions/upload-artifact@v4
         with:
-          name: Buddy-R8-Android-APKs
+          name: Buddy-R8.1-Android-APKs
           path: |
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish installable Buddy R8 APK on GitHub Releases
+      - name: Publish installable Buddy R8.1 debug APK on GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: buddy-r8
-          name: Buddy R8 — Branded Voice Assistant
+          tag_name: buddy-r8-1
+          name: Buddy R8.1 — Stability and Voice Assistant
           prerelease: true
           make_latest: false
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          files: |
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/SHA256SUMS.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
