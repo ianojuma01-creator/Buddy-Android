@@ -6,7 +6,8 @@ on:
     branches:
       - main
     paths:
-      - 'Buddy_R8_Branded_Voice_Assistant.zip'
+      - 'Buddy_R8_Branded_Voice_Assistant*.zip'
+      - '.github/workflows/build.yml'
 
 permissions:
   contents: write
@@ -55,9 +56,16 @@ jobs:
           set -euo pipefail
           SOURCE_ZIP="$GITHUB_WORKSPACE/Buddy_R8_Branded_Voice_Assistant.zip"
           if [[ ! -f "$SOURCE_ZIP" ]]; then
-            echo 'Missing Buddy_R8_Branded_Voice_Assistant.zip in the repository root.'
-            exit 1
+            shopt -s nullglob
+            candidates=( "$GITHUB_WORKSPACE"/Buddy_R8_Branded_Voice_Assistant*.zip )
+            if [[ "${#candidates[@]}" -ne 1 ]]; then
+              printf 'Expected one Buddy R8 source ZIP; found %s candidates.\n' "${#candidates[@]}"
+              printf 'Candidate: %s\n' "${candidates[@]}"
+              exit 1
+            fi
+            SOURCE_ZIP="${candidates[0]}"
           fi
+          echo "Selected source archive: $SOURCE_ZIP"
           unzip -t "$SOURCE_ZIP"
           mkdir -p "$RUNNER_TEMP/buddy-source"
           unzip -q "$SOURCE_ZIP" -d "$RUNNER_TEMP/buddy-source"
