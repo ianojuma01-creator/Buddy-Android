@@ -1,4 +1,4 @@
-name: Build Buddy R7 Android APKs
+name: Build Buddy R8 Android APKs
 
 on:
   workflow_dispatch:
@@ -8,9 +8,9 @@ permissions:
 
 jobs:
   android:
-    name: Test and build Buddy R7
+    name: Test and build Buddy R8
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
 
     steps:
       - name: Check out repository
@@ -40,13 +40,13 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
-      - name: Verify and extract Buddy R7 source
+      - name: Verify and extract Buddy R8 source
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$GITHUB_WORKSPACE/Buddy_R7_Voice_Assistant_Source.zip"
+          SOURCE_ZIP="$GITHUB_WORKSPACE/Buddy_R8_Branded_Voice_Assistant.zip"
           if [[ ! -f "$SOURCE_ZIP" ]]; then
-            echo 'Missing Buddy_R7_Voice_Assistant_Source.zip in the repository root. Upload the R7 source ZIP first, then run this workflow again.'
+            echo 'Missing Buddy_R8_Branded_Voice_Assistant.zip in the repository root.'
             exit 1
           fi
           unzip -t "$SOURCE_ZIP"
@@ -56,10 +56,10 @@ jobs:
           test -f "$PROJECT_DIR/settings.gradle.kts"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
           test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          test -f "$PROJECT_DIR/CHANGELOG_R7.md"
-          test -f "$PROJECT_DIR/app/src/main/java/com/buddy/personalassistant/BuddyVoiceInteractionService.kt"
+          test -f "$PROJECT_DIR/CHANGELOG_R8.md"
+          test -f "$PROJECT_DIR/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Using Buddy R7 project: $PROJECT_DIR"
+          echo "Using Buddy R8 project: $PROJECT_DIR"
 
       - name: Run unit tests and assemble debug/release APKs
         shell: bash
@@ -68,10 +68,10 @@ jobs:
           cd "$PROJECT_DIR"
           gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest assembleDebug assembleRelease
 
-      - name: Upload Buddy R7 APKs
+      - name: Upload Buddy R8 APKs
         uses: actions/upload-artifact@v4
         with:
-          name: Buddy-R7-Android-APKs
+          name: Buddy-R8-Android-APKs
           path: |
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
