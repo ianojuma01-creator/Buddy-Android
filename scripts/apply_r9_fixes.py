@@ -134,3 +134,16 @@ elif new_sms not in router:
     raise SystemExit("Expected SMS manager selection code was not found; refusing to patch unknown source.")
 router_path.write_text(router, encoding="utf-8")
 print("Added API 31-compatible SMS manager selection.")
+
+# Phone and SMS permissions should not make telephony hardware mandatory for
+# installing Buddy on devices that do not have a cellular modem.
+manifest_path = root / "app/src/main/AndroidManifest.xml"
+manifest_text = manifest_path.read_text(encoding="utf-8")
+feature = '    <uses-feature android:name="android.hardware.telephony" android:required="false" />\\n'
+if feature not in manifest_text:
+    marker = "    <queries>\\n"
+    if marker not in manifest_text:
+        raise SystemExit("Could not find Android manifest insertion point for optional telephony feature.")
+    manifest_text = manifest_text.replace(marker, feature + marker, 1)
+    manifest_path.write_text(manifest_text, encoding="utf-8")
+print("Added optional telephony hardware declaration.")
