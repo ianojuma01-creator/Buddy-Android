@@ -1,4 +1,4 @@
-name: Build Buddy Android APK
+name: Build Buddy R7 Android APKs
 
 on:
   workflow_dispatch:
@@ -11,9 +11,9 @@ permissions:
 
 jobs:
   android:
-    name: Test and build Buddy
+    name: Test and build Buddy R7
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
 
     steps:
       - name: Check out repository
@@ -30,49 +30,46 @@ jobs:
         with:
           accept-android-sdk-licenses: 'true'
           log-accepted-android-sdk-licenses: 'false'
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          packages: ''
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
 
       - name: Set up Gradle 8.14.3
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
 
-      - name: Extract and locate Buddy project
+      - name: Verify and extract Buddy R7 source
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -f "$GITHUB_WORKSPACE/Buddy_R5_1_Corrected_Source.zip" ]]; then
-            mkdir -p "$RUNNER_TEMP/buddy-source"
-            unzip -q "$GITHUB_WORKSPACE/Buddy_R5_1_Corrected_Source.zip" -d "$RUNNER_TEMP/buddy-source"
-            PROJECT_DIR="$RUNNER_TEMP/buddy-source/Buddy_R5_Performance_Source"
-          elif [[ -f "$GITHUB_WORKSPACE/Buddy_R5_Performance_Source.zip" ]]; then
-            mkdir -p "$RUNNER_TEMP/buddy-source"
-            unzip -q "$GITHUB_WORKSPACE/Buddy_R5_Performance_Source.zip" -d "$RUNNER_TEMP/buddy-source"
-            PROJECT_DIR="$RUNNER_TEMP/buddy-source/Buddy_R5_Performance_Source"
-          elif [[ -f "$GITHUB_WORKSPACE/settings.gradle.kts" && -d "$GITHUB_WORKSPACE/app" ]]; then
-            PROJECT_DIR="$GITHUB_WORKSPACE"
-          elif [[ -f "$GITHUB_WORKSPACE/Buddy_R5_Performance_Source/settings.gradle.kts" ]]; then
-            PROJECT_DIR="$GITHUB_WORKSPACE/Buddy_R5_Performance_Source"
-          else
-            echo 'Buddy Android project not found. Upload the ZIP to repository root or extract the project files.'
-            exit 1
-          fi
+          SOURCE_ZIP="$GITHUB_WORKSPACE/Buddy_R5_Performance_Source.zip"
+          test -f "$SOURCE_ZIP"
+          unzip -t "$SOURCE_ZIP"
+          mkdir -p "$RUNNER_TEMP/buddy-source"
+          unzip -q "$SOURCE_ZIP" -d "$RUNNER_TEMP/buddy-source"
+          PROJECT_DIR="$RUNNER_TEMP/buddy-source/Buddy_R5_Performance_Source"
           test -f "$PROJECT_DIR/settings.gradle.kts"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Using project: $PROJECT_DIR"
 
-      - name: Run unit tests and build APKs
+      - name: Run unit tests and assemble debug/release APKs
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleRelease
+          gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest assembleDebug assembleRelease
 
-      - name: Upload Buddy APKs
+      - name: Upload Buddy R7 APKs
         uses: actions/upload-artifact@v4
         with:
-          name: Buddy-R5.1-Android-APKs
+          name: Buddy-R7-Android-APKs
           path: |
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
