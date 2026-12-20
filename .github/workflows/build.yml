@@ -1,4 +1,4 @@
-name: Build Buddy R8.1 Android APKs
+name: Build Buddy R9 Natural Assistant APKs
 
 on:
   workflow_dispatch:
@@ -6,21 +6,21 @@ on:
     branches:
       - main
     paths:
-      - 'Buddy_R8_Branded_Voice_Assistant*.zip'
+      - 'Buddy_R9_Siri_Like_Assistant*.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: write
 
 concurrency:
-  group: buddy-android-r8-build
+  group: buddy-android-r9-build
   cancel-in-progress: true
 
 jobs:
   android:
-    name: Test and build Buddy R8.1
+    name: Test and build Buddy R9
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
 
     steps:
       - name: Check out repository
@@ -50,16 +50,16 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
-      - name: Verify and extract Buddy R8.1 source
+      - name: Verify and extract Buddy R9 source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$GITHUB_WORKSPACE/Buddy_R8_Branded_Voice_Assistant.zip"
+          SOURCE_ZIP="$GITHUB_WORKSPACE/Buddy_R9_Siri_Like_Assistant.zip"
           if [[ ! -f "$SOURCE_ZIP" ]]; then
             shopt -s nullglob
-            candidates=( "$GITHUB_WORKSPACE"/Buddy_R8_Branded_Voice_Assistant*.zip )
+            candidates=( "$GITHUB_WORKSPACE"/Buddy_R9_Siri_Like_Assistant*.zip )
             if [[ "${#candidates[@]}" -ne 1 ]]; then
-              printf 'Expected one Buddy R8 source ZIP; found %s candidates.\n' "${#candidates[@]}"
+              printf 'Expected one Buddy R9 source ZIP; found %s candidates.\n' "${#candidates[@]}"
               printf 'Candidate: %s\n' "${candidates[@]}"
               exit 1
             fi
@@ -73,31 +73,52 @@ jobs:
           test -f "$PROJECT_DIR/settings.gradle.kts"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
           test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          test -f "$PROJECT_DIR/CHANGELOG_R8.md"
-          test -f "$PROJECT_DIR/BUILD_AUDIT_R8.md"
-          test -f "$PROJECT_DIR/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp"
+          test -f "$PROJECT_DIR/CHANGELOG_R9.md"
+          test -f "$PROJECT_DIR/BUILD_AUDIT_R9.md"
+          test -f "$PROJECT_DIR/app/src/main/java/com/buddy/personalassistant/BuddyContactMatcher.kt"
+          test -f "$PROJECT_DIR/app/src/main/java/com/buddy/personalassistant/CommunicationIntentParser.kt"
+          test -f "$PROJECT_DIR/app/src/test/java/com/buddy/personalassistant/CommunicationIntentParserTest.kt"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Using Buddy R8.1 project: $PROJECT_DIR"
+          echo "Using Buddy R9 project: $PROJECT_DIR"
 
-      - name: Validate Android XML and release metadata
+      - name: Validate Android XML, version and safety wiring
         shell: bash
         run: |
           set -euo pipefail
           python3 - "$PROJECT_DIR" <<'PY'
           import pathlib, sys, xml.etree.ElementTree as ET
           root = pathlib.Path(sys.argv[1])
-          for path in [root / "app/src/main/AndroidManifest.xml", *sorted((root / "app/src/main/res").rglob("*.xml"))]:
+          manifest_path = root / "app/src/main/AndroidManifest.xml"
+          manifest = ET.parse(manifest_path).getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          permissions = {node.attrib.get(android + "name") for node in manifest.findall("uses-permission")}
+          required = {
+              "android.permission.READ_CONTACTS",
+              "android.permission.READ_PHONE_STATE",
+              "android.permission.CALL_PHONE",
+              "android.permission.SEND_SMS",
+              "android.permission.USE_BIOMETRIC",
+          }
+          missing = required - permissions
+          assert not missing, f"Missing permissions: {sorted(missing)}"
+          for path in sorted((root / "app/src/main/res").rglob("*.xml")):
               ET.parse(path)
           gradle = (root / "app/build.gradle.kts").read_text()
-          assert "versionCode = 9" in gradle, "Unexpected Android versionCode"
-          assert 'versionName = "2.1.1-r8.1"' in gradle, "Unexpected Android versionName"
+          assert "versionCode = 10" in gradle, "Unexpected Android versionCode"
+          assert 'versionName = "2.2.0-r9"' in gradle, "Unexpected Android versionName"
+          assert 'androidx.biometric:biometric:1.1.0' in gradle, "Missing one-time owner authentication dependency"
           main = (root / "app/src/main/java/com/buddy/personalassistant/MainActivity.kt").read_text()
           policy = (root / "app/src/main/java/com/buddy/personalassistant/AutonomyPolicy.kt").read_text()
+          router = (root / "app/src/main/java/com/buddy/personalassistant/CommunicationRouter.kt").read_text()
+          assert "BiometricPrompt" in main and "BIOMETRIC_STRONG" in main, "Missing one-time Android owner-authentication gate"
+          assert "routine_calls_allowed" in main and "routine_sms_allowed" in main, "Missing persistent routine authorisation"
+          assert "getSubscriptionId(handle)" in router, "Missing verified SIM-to-phone-account mapping"
           assert "voiceQuickAction" not in main and "canUseVoiceQuickAction" not in policy, "Unsafe voice approval bypass found"
-          print("XML, version metadata and approval-bypass checks passed.")
+          assert "prefix" in (root / "app/src/test/java/com/buddy/personalassistant/BuddyContactMatcherTest.kt").read_text().lower(), "Missing contact-matching regression coverage"
+          print("Android XML, version, permissions, one-time owner authentication, persistent authorisation and SIM-routing checks passed.")
           PY
 
-      - name: Run unit tests, lint and assemble debug/release APKs
+      - name: Run unit tests, Android lint and assemble debug/release APKs
         shell: bash
         run: |
           set -euo pipefail
@@ -115,10 +136,10 @@ jobs:
           sha256sum "$DEBUG_APK" "$RELEASE_APK" > "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
           cat "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
 
-      - name: Upload Buddy R8.1 APKs
+      - name: Upload Buddy R9 APKs
         uses: actions/upload-artifact@v4
         with:
-          name: Buddy-R8.1-Android-APKs
+          name: Buddy-R9-Android-APKs
           path: |
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
@@ -126,11 +147,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish installable Buddy R8.1 debug APK on GitHub Releases
+      - name: Publish installable Buddy R9 debug APK on GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: buddy-r8-1
-          name: Buddy R8.1 — Stability and Voice Assistant
+          tag_name: buddy-r9
+          name: Buddy R9 — Natural Communication and Persistent Autonomy
           prerelease: true
           make_latest: false
           generate_release_notes: true
