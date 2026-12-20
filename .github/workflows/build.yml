@@ -2,9 +2,6 @@ name: Build Buddy R7 Android APKs
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -47,8 +44,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$GITHUB_WORKSPACE/Buddy_R5_Performance_Source.zip"
-          test -f "$SOURCE_ZIP"
+          SOURCE_ZIP="$GITHUB_WORKSPACE/Buddy_R7_Voice_Assistant_Source.zip"
+          if [[ ! -f "$SOURCE_ZIP" ]]; then
+            echo 'Missing Buddy_R7_Voice_Assistant_Source.zip in the repository root. Upload the R7 source ZIP first, then run this workflow again.'
+            exit 1
+          fi
           unzip -t "$SOURCE_ZIP"
           mkdir -p "$RUNNER_TEMP/buddy-source"
           unzip -q "$SOURCE_ZIP" -d "$RUNNER_TEMP/buddy-source"
@@ -56,8 +56,10 @@ jobs:
           test -f "$PROJECT_DIR/settings.gradle.kts"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
           test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          test -f "$PROJECT_DIR/CHANGELOG_R7.md"
+          test -f "$PROJECT_DIR/app/src/main/java/com/buddy/personalassistant/BuddyVoiceInteractionService.kt"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Using project: $PROJECT_DIR"
+          echo "Using Buddy R7 project: $PROJECT_DIR"
 
       - name: Run unit tests and assemble debug/release APKs
         shell: bash
