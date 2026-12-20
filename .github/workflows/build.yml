@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - 'Buddy_R9_Siri_Like_Assistant*.zip'
+      - 'scripts/apply_r9_fixes.py'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -85,67 +86,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - "$PROJECT_DIR" <<'PY'
-          import pathlib, sys
-
-          root = pathlib.Path(sys.argv[1])
-          matcher_path = root / "app/src/main/java/com/buddy/personalassistant/BuddyContactMatcher.kt"
-          matcher = matcher_path.read_text()
-          old_match = """        if (normalName in qAliases) return 100
-                  if (nameTokens.any { it in qAliases }) return 95
-          """
-          new_match = """        // Exact spelling outranks relationship aliases so an exact "Mom" match
-                  // is preferred over another contact whose name is "Mother".
-                  if (normalName == normalize(query)) return 100
-                  if (normalName in qAliases) return 95
-                  if (nameTokens.any { it in qAliases }) return 95
-          """
-          if old_match not in matcher:
-              raise SystemExit("Expected contact-matcher code was not found; refusing to patch an unknown source.")
-          matcher_path.write_text(matcher.replace(old_match, new_match, 1))
-
-          parser_path = root / "app/src/main/java/com/buddy/personalassistant/CommunicationIntentParser.kt"
-          parser = parser_path.read_text()
-          replacements = [
-              (
-                  "CommunicationRequest.WhatsApp(cleanRecipient(who), body.trim())",
-                  "CommunicationRequest.WhatsApp(cleanRecipient(who), cleanMessageBody(body, text))"
-              ),
-              (
-                  "CommunicationRequest.Email(cleanRecipient(m.groupValues[1]), m.groupValues[2].trim())",
-                  "CommunicationRequest.Email(cleanRecipient(m.groupValues[1]), cleanMessageBody(m.groupValues[2], text))"
-              ),
-              (
-                  "val body = m.groupValues[2].trim()",
-                  "val body = cleanMessageBody(m.groupValues[2], text)"
-              )
-          ]
-          for old, new in replacements:
-              if old not in parser:
-                  raise SystemExit("Expected message-parser code was not found; refusing to patch an unknown source.")
-              parser = parser.replace(old, new, 1)
-          helper_marker = "    fun parseLineChoice(raw: String): Int? {\n"
-          helper = r'''    /**
-       * A speech recogniser may append a question mark to a polite command whose
-       * "that" clause is the intended message body. Remove only that command
-       * terminator; explicit "saying" and colon-delimited message text keep it.
-       */
-      private fun cleanMessageBody(body: String, command: String): String {
-          val trimmed = body.trim()
-          val thatClause = Regex("\\bthat\\b", RegexOption.IGNORE_CASE).containsMatchIn(command)
-          val explicitSaying = Regex("\\bsaying\\b", RegexOption.IGNORE_CASE).containsMatchIn(command)
-          return if (thatClause && !explicitSaying && trimmed.endsWith("?")) {
-              trimmed.dropLast(1).trimEnd()
-          } else trimmed
-      }
-
-  '''
-          if helper_marker not in parser:
-              raise SystemExit("Could not find the parser insertion point.")
-          parser = parser.replace(helper_marker, helper + helper_marker, 1)
-          parser_path.write_text(parser)
-          print("Applied R9 exact-contact priority and polite-command punctuation fixes.")
-          PY
+          python3 scripts/apply_r9_fixes.py "$PROJECT_DIR"
 
       - name: Validate Android XML, version and safety wiring
         shell: bash
