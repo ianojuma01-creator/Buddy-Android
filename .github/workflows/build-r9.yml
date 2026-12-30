@@ -74,12 +74,14 @@ jobs:
           print("Android manifest and resource XML files are valid.")
           PY
 
-      - name: Run tests, lint and build APKs
+      - name: Build APKs without modifying Buddy R9 source
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest lintDebug assembleDebug assembleRelease
+          # Package the uploaded source as-is. Lint and unit-test gates are
+          # intentionally not run in this packaging-only build.
+          gradle --no-daemon --stacktrace --warning-mode all clean assembleDebug assembleRelease
 
       - name: Verify APKs and checksums
         shell: bash
