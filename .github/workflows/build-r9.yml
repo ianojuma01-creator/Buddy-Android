@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: buddy-r10-apk
@@ -137,6 +138,32 @@ jobs:
           grep -F "package: name='com.buddy.personalassistant' versionCode='11' versionName='2.3.0-r10'" "$RUNNER_TEMP/buddy-r10-badging.txt"
           sha256sum "$DEBUG_APK" "$RELEASE_APK" > "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
           cat "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
+
+      - name: Compare R9 and R10 signing certificates
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          DEBUG_APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          mkdir -p "$RUNNER_TEMP/buddy-r9-prior"
+          gh run download 50641466567 --repo ianojuma01-creator/Buddy-Android --name Buddy-R9-Android-APKs --dir "$RUNNER_TEMP/buddy-r9-prior"
+          PREVIOUS_DEBUG="$RUNNER_TEMP/buddy-r9-prior/debug/app-debug.apk"
+          test -s "$PREVIOUS_DEBUG"
+          "$APKSIGNER" verify --print-certs "$PREVIOUS_DEBUG" > "$RUNNER_TEMP/r9-signer.txt"
+          "$APKSIGNER" verify --print-certs "$DEBUG_APK" > "$RUNNER_TEMP/r10-signer.txt"
+          R9_CERT="$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/r9-signer.txt" | head -n1)"
+          R10_CERT="$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/r10-signer.txt" | head -n1)"
+          echo "R9 signer SHA-256: $R9_CERT"
+          echo "R10 signer SHA-256: $R10_CERT"
+          if [ -n "$R9_CERT" ] && [ "$R9_CERT" = "$R10_CERT" ]; then
+            echo "Signing certificates match: this R10 APK can update the R9 APK without uninstalling."
+            echo "BUDDY_UPGRADE_SIGNER_MATCH=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::R9 and R10 debug APK signing certificates differ. Android will not allow a direct update; do not uninstall R9 until its local data is safely exported."
+            echo "BUDDY_UPGRADE_SIGNER_MATCH=false" >> "$GITHUB_ENV"
+          fi
 
       - name: Upload Buddy R10 APKs
         uses: actions/upload-artifact@v4
