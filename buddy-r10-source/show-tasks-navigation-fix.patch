@@ -1,6 +1,6 @@
 --- a/app/src/main/java/com/buddy/personalassistant/core/Understanding.kt
 +++ b/app/src/main/java/com/buddy/personalassistant/core/Understanding.kt
-@@ -57,7 +57,7 @@
+@@ -57,4 +57,4 @@
          val refersToTasks = n.any { it in setOf("task", "tasks", "todo", "todos", "reminder", "reminders") }
 -        if (s == "show my tasks" || s == "open my tasks") return Request.Navigate("Tasks")
 +        if (s in setOf("show tasks", "open tasks", "show my tasks", "open my tasks")) return Request.Navigate("Tasks")
