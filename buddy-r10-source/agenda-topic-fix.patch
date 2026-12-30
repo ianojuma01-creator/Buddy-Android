@@ -1,0 +1,15 @@
+--- a/app/src/main/java/com/buddy/personalassistant/core/Understanding.kt
++++ b/app/src/main/java/com/buddy/personalassistant/core/Understanding.kt
+@@ -56,8 +56,10 @@
+         // real events from today's Android calendar and labels the two sources separately.
+         val refersToTasks = n.any { it in setOf("task", "tasks", "todo", "todos", "reminder", "reminders") }
+         if (s == "show my tasks" || s == "open my tasks") return Request.Navigate("Tasks")
+-        val asksAgenda = (n.contains("today") || n.contains("agenda") || n.contains("schedule") || n.contains("calendar") || n.contains("meeting")) &&
+-            (n.any { it in setOf("what", "whats", "any", "show", "list", "have", "got", "plan", "events", "doing", "happening") } || refersToTasks)
++        val agendaTopic = n.any { it in setOf("agenda", "schedule", "calendar", "meeting", "meetings", "event", "events") } ||
++            (n.contains("today") && refersToTasks)
++        val asksAgenda = agendaTopic &&
++            n.any { it in setOf("what", "whats", "any", "anything", "do", "does", "show", "list", "have", "got", "plan", "events", "doing", "happening") }
+         if (asksAgenda) return Request.TodayAgenda
+         if (refersToTasks && (n.any { it in setOf("show", "list", "read", "what", "whats", "any", "view") } || s in setOf("tasks", "my tasks", "todo list"))) {
+             return Request.ListTasks
