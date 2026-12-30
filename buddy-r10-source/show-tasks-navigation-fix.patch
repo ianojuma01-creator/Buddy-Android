@@ -1,0 +1,9 @@
+--- a/app/src/main/java/com/buddy/personalassistant/core/Understanding.kt
++++ b/app/src/main/java/com/buddy/personalassistant/core/Understanding.kt
+@@ -55,7 +55,7 @@
+         // the sources separately.
+         val refersToTasks = n.any { it in setOf("task", "tasks", "todo", "todos", "reminder", "reminders") }
+-        if (s == "show my tasks" || s == "open my tasks") return Request.Navigate("Tasks")
++        if (s in setOf("show tasks", "open tasks", "show my tasks", "open my tasks")) return Request.Navigate("Tasks")
+         val agendaTopic = n.any { it in setOf("agenda", "schedule", "calendar", "meeting", "meetings", "event", "events") } ||
+             (n.contains("today") && refersToTasks)
