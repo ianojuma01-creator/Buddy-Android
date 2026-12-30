@@ -1,0 +1,104 @@
+name: Build Buddy R9 APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Buddy_R9_Source.zip'
+      - '.github/workflows/build-r9.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: buddy-r9-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test and build Buddy R9
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source repository
+        uses: actions/checkout@v5
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: 'true'
+          packages: ''
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Verify and extract Buddy R9 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s Buddy_R9_Source.zip
+          unzip -t Buddy_R9_Source.zip
+          mkdir -p "$RUNNER_TEMP/buddy-r9"
+          unzip -q Buddy_R9_Source.zip -d "$RUNNER_TEMP/buddy-r9"
+          PROJECT_DIR="$RUNNER_TEMP/buddy-r9/Buddy_R9_Source"
+          test -f "$PROJECT_DIR/settings.gradle.kts"
+          test -f "$PROJECT_DIR/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          test -f "$PROJECT_DIR/BUILD_AUDIT_R9.md"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Buddy R9 source archive verified."
+
+      - name: Validate Android resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" <<'PY'
+          import pathlib, sys, xml.etree.ElementTree as ET
+          root = pathlib.Path(sys.argv[1])
+          for path in [root / "app/src/main/AndroidManifest.xml", *sorted((root / "app/src/main/res").rglob("*.xml"))]:
+              ET.parse(path)
+          print("Android manifest and resource XML files are valid.")
+          PY
+
+      - name: Run tests, lint and build APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest lintDebug assembleDebug assembleRelease
+
+      - name: Verify APKs and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEBUG_APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_APK="$PROJECT_DIR/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$DEBUG_APK"
+          test -s "$RELEASE_APK"
+          sha256sum "$DEBUG_APK" "$RELEASE_APK" > "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
+          cat "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
+
+      - name: Upload installable debug APK and release build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Buddy-R9-APK
+          path: |
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/app-release-unsigned.apk
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
