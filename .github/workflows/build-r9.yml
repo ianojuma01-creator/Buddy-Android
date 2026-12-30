@@ -116,14 +116,25 @@ jobs:
           print(f"Unit-test failures reported: {failures}")
           PY
 
-      - name: Verify APKs and checksums
+      - name: Verify APK signatures, alignment, identity and checksums
         shell: bash
         run: |
           set -euo pipefail
           DEBUG_APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           RELEASE_APK="$PROJECT_DIR/app/build/outputs/apk/release/app-release-unsigned.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          ZIPALIGN="$ANDROID_HOME/build-tools/36.0.0/zipalign"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -s "$DEBUG_APK"
           test -s "$RELEASE_APK"
+          test -x "$APKSIGNER"
+          test -x "$ZIPALIGN"
+          test -x "$AAPT"
+          "$APKSIGNER" verify --verbose --print-certs "$DEBUG_APK"
+          "$ZIPALIGN" -c 4 "$DEBUG_APK"
+          "$ZIPALIGN" -c 4 "$RELEASE_APK"
+          "$AAPT" dump badging "$DEBUG_APK" | tee "$RUNNER_TEMP/buddy-r10-badging.txt"
+          grep -F "package: name='com.buddy.personalassistant' versionCode='11' versionName='2.3.0-r10'" "$RUNNER_TEMP/buddy-r10-badging.txt"
           sha256sum "$DEBUG_APK" "$RELEASE_APK" > "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
           cat "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
 
