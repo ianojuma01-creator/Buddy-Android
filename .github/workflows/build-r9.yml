@@ -68,6 +68,8 @@ jobs:
           # "what emails did I get today?" out of the daily-agenda route.
           patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$GITHUB_WORKSPACE/buddy-r10-source/agenda-topic-fix.patch"
           patch --batch -p1 -d "$PROJECT_DIR" < "$GITHUB_WORKSPACE/buddy-r10-source/agenda-topic-fix.patch"
+          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$GITHUB_WORKSPACE/buddy-r10-source/show-tasks-navigation-fix.patch"
+          patch --batch -p1 -d "$PROJECT_DIR" < "$GITHUB_WORKSPACE/buddy-r10-source/show-tasks-navigation-fix.patch"
           test -f "$PROJECT_DIR/BUILD_AUDIT_R10.md"
           test -f "$PROJECT_DIR/CHANGELOG_R10.md"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
