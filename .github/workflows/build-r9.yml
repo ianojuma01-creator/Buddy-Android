@@ -95,6 +95,25 @@ jobs:
           # lint findings. Compilation and the R10 unit-test suite are gates.
           gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest assembleDebug assembleRelease
 
+      - name: Print unit-test failure details
+        if: always()
+        shell: bash
+        run: |
+          python3 - "$PROJECT_DIR/app/build/test-results/testDebugUnitTest" <<'PY'
+          import pathlib, sys, xml.etree.ElementTree as ET
+          root = pathlib.Path(sys.argv[1])
+          failures = 0
+          for path in sorted(root.glob("TEST-*.xml")) if root.exists() else []:
+              doc = ET.parse(path).getroot()
+              for case in doc.iter("testcase"):
+                  for failure in list(case.findall("failure")) + list(case.findall("error")):
+                      failures += 1
+                      print(f"FAILED {case.get('classname')}.{case.get('name')}")
+                      print(failure.get("message", ""))
+                      print(failure.text or "")
+          print(f"Unit-test failures reported: {failures}")
+          PY
+
       - name: Verify APKs and checksums
         shell: bash
         run: |
