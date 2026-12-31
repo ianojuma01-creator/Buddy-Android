@@ -1,0 +1,1 @@
+Trigger R11 CI after applying source fixes for stricter voice-template agreement, conversation routing, personal memory and segmented message readout.
