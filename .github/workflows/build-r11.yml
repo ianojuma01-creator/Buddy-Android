@@ -1,0 +1,146 @@
+name: Build Buddy R11
+
+on:
+  push:
+    branches: [main, buddy-r11]
+    paths:
+      - 'buddy-r11-source/**'
+      - '.github/workflows/build-r11.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: buddy-r11-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test and build Buddy R11
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
+          packages: ''
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Reconstruct the verified R10 base
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s Buddy_R9_Source.zip
+          unzip -t Buddy_R9_Source.zip
+          mkdir -p "$RUNNER_TEMP/buddy-r11"
+          unzip -q Buddy_R9_Source.zip -d "$RUNNER_TEMP/buddy-r11"
+          PROJECT_DIR="$RUNNER_TEMP/buddy-r11/Buddy_R9_Source"
+          test -f "$PROJECT_DIR/settings.gradle.kts"
+          cat buddy-r10-source/part-0.b64 buddy-r10-source/part-1.b64 buddy-r10-source/part-2.b64 buddy-r10-source/part-3.b64 buddy-r10-source/part-4.b64 > "$RUNNER_TEMP/Buddy_R10.patch.xz.b64"
+          echo "7571893e3ed555a9a7ae8ff4104c8a6d60db22cb3b8c994d0a1f75702af83642  $RUNNER_TEMP/Buddy_R10.patch.xz.b64" | sha256sum -c -
+          base64 --decode "$RUNNER_TEMP/Buddy_R10.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R10.patch.xz"
+          xz --test "$RUNNER_TEMP/Buddy_R10.patch.xz"
+          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R10.patch.xz" > "$RUNNER_TEMP/Buddy_R10.patch"
+          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R10.patch"
+          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R10.patch"
+          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < buddy-r10-source/agenda-topic-fix.patch
+          patch --batch -p1 -d "$PROJECT_DIR" < buddy-r10-source/agenda-topic-fix.patch
+          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < buddy-r10-source/show-tasks-navigation-fix.patch
+          patch --batch -p1 -d "$PROJECT_DIR" < buddy-r10-source/show-tasks-navigation-fix.patch
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Reconstruct and apply Buddy R11 changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat buddy-r11-source/part-00.b64 buddy-r11-source/part-01-gap.b64 buddy-r11-source/part-02.b64 buddy-r11-source/part-03.b64 buddy-r11-source/part-04.b64 > "$RUNNER_TEMP/Buddy_R11.patch.xz.b64"
+          echo "527f62d131ecb9d741d41bb8e51fe308218fde5567e3414ccaf6a264a8f4e7ff  $RUNNER_TEMP/Buddy_R11.patch.xz.b64" | sha256sum -c -
+          base64 --decode "$RUNNER_TEMP/Buddy_R11.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R11.patch.xz"
+          xz --test "$RUNNER_TEMP/Buddy_R11.patch.xz"
+          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11.patch.xz" > "$RUNNER_TEMP/Buddy_R11.patch"
+          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11.patch"
+          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11.patch"
+          echo "5971846b00bc77fc11e7d36f3e45bd9f0206e814198963d5034d71dd0c21fbe1  buddy-r11-source/learning.patch.xz.b64" | sha256sum -c -
+          base64 --decode buddy-r11-source/learning.patch.xz.b64 > "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz"
+          xz --test "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz"
+          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz" > "$RUNNER_TEMP/Buddy_R11_Learning.patch"
+          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Learning.patch"
+          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Learning.patch"
+          test -f "$PROJECT_DIR/CHANGELOG_R11.md"
+          test -f "$PROJECT_DIR/R11_POST_INSTALL_GUIDE.md"
+          echo "Buddy R11 source reconstructed and patch applied."
+
+      - name: Validate Android XML and version identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" <<'PY'
+          import pathlib, sys, xml.etree.ElementTree as ET
+          root = pathlib.Path(sys.argv[1])
+          paths = [root / "app/src/main/AndroidManifest.xml", *sorted((root / "app/src/main/res").rglob("*.xml"))]
+          for path in paths:
+              ET.parse(path)
+          gradle = (root / "app/build.gradle.kts").read_text()
+          assert 'applicationId = "com.buddy.personalassistant.r11"' in gradle, "R11 must be side-by-side with R10"
+          assert "versionCode = 12" in gradle, "Unexpected version code"
+          assert 'versionName = "2.4.0-r11"' in gradle, "Unexpected version name"
+          print(f"Validated {len(paths)} XML files and R11 side-by-side identity.")
+          PY
+
+      - name: Run unit tests and build debug/release APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest assembleDebug assembleRelease
+
+      - name: Verify APK signature, alignment, package identity and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEBUG_APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_APK="$PROJECT_DIR/app/build/outputs/apk/release/app-release-unsigned.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          ZIPALIGN="$ANDROID_HOME/build-tools/36.0.0/zipalign"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -s "$DEBUG_APK"
+          test -s "$RELEASE_APK"
+          "$APKSIGNER" verify --verbose --print-certs "$DEBUG_APK"
+          "$ZIPALIGN" -c 4 "$DEBUG_APK"
+          "$ZIPALIGN" -c 4 "$RELEASE_APK"
+          "$AAPT" dump badging "$DEBUG_APK" | tee "$RUNNER_TEMP/buddy-r11-badging.txt"
+          grep -F "package: name='com.buddy.personalassistant.r11' versionCode='12' versionName='2.4.0-r11'" "$RUNNER_TEMP/buddy-r11-badging.txt"
+          sha256sum "$DEBUG_APK" "$RELEASE_APK" > "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
+          cat "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
+
+      - name: Upload Buddy R11 APKs and test reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: Buddy-R11-APK
+          path: |
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/SHA256SUMS.txt
+            ${{ env.PROJECT_DIR }}/app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: error
+          retention-days: 30
