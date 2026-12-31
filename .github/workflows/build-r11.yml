@@ -73,13 +73,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat buddy-r11-source/fixed/part-00.b64 buddy-r11-source/fixed/part-01.b64 buddy-r11-source/fixed/part-02.b64 buddy-r11-source/fixed/part-03.b64 buddy-r11-source/fixed/part-04.b64 > "$RUNNER_TEMP/Buddy_R11.patch.xz.b64"
-          echo "9301d23fd856845a8fc2ac51b3b2a71d8abaaadef34eebe1665484558aedc871  $RUNNER_TEMP/Buddy_R11.patch.xz.b64" | sha256sum -c -
+          cat buddy-r11-source/part-00.b64 buddy-r11-source/part-01-gap.b64 buddy-r11-source/part-02.b64 buddy-r11-source/part-03.b64 buddy-r11-source/part-04.b64 > "$RUNNER_TEMP/Buddy_R11.patch.xz.b64"
+          echo "527f62d131ecb9d741d41bb8e51fe308218fde5567e3414ccaf6a264a8f4e7ff  $RUNNER_TEMP/Buddy_R11.patch.xz.b64" | sha256sum -c -
           base64 --decode "$RUNNER_TEMP/Buddy_R11.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R11.patch.xz"
           xz --test "$RUNNER_TEMP/Buddy_R11.patch.xz"
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11.patch.xz" > "$RUNNER_TEMP/Buddy_R11.patch"
           patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11.patch"
           patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11.patch"
+          python3 - "$PROJECT_DIR" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1]) / "app/src/main/java/com/buddy/personalassistant/core/Utilities.kt"
+          text = p.read_text()
+          old = '        val artistAt = n.indexOf("by", play + 1).takeIf { it > play } ?: -1\n'
+          new = '        val byOffset = n.subList(play + 1, n.size).indexOf("by")\n        val artistAt = if (byOffset >= 0) play + 1 + byOffset else -1\n'
+          assert old in text, "Expected R11 music parser line not found"
+          p.write_text(text.replace(old, new))
+          PY
           echo "748cc5735c8e232cd9ffd2036fdfd8090d65991b4cb3517d718d9e699568bd5c  buddy-r11-source/learning-fixed.patch.xz.b64" | sha256sum -c -
           base64 --decode buddy-r11-source/learning-fixed.patch.xz.b64 > "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz"
           xz --test "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz"
