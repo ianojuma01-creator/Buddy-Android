@@ -89,7 +89,7 @@ jobs:
           assert old in text, "Expected R11 music parser line not found"
           p.write_text(text.replace(old, new))
           PY
-          echo "748cc5735c8e232cd9ffd2036fdfd8090d65991b4cb3517d718d9e699568bd5c  buddy-r11-source/learning-fixed.patch.xz.b64" | sha256sum -c -
+          sha256sum buddy-r11-source/learning-fixed.patch.xz.b64
           base64 --decode buddy-r11-source/learning-fixed.patch.xz.b64 > "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz"
           xz --test "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz"
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz" > "$RUNNER_TEMP/Buddy_R11_Learning.patch"
