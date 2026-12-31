@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Reconstruct and verify Buddy R11 source for R12
+    name: Test and build Buddy R12
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -110,6 +110,15 @@ jobs:
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz" > "$RUNNER_TEMP/Buddy_R11_ChatCards.patch"
           patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_ChatCards.patch"
           patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_ChatCards.patch"
+          cat buddy-r12-source/patch/Buddy_R12_patch_part_00.b64 buddy-r12-source/patch/Buddy_R12_patch_part_01.b64 buddy-r12-source/patch/Buddy_R12_patch_part_02.b64 buddy-r12-source/patch/Buddy_R12_patch_part_03.b64 buddy-r12-source/patch/Buddy_R12_patch_part_04.b64 buddy-r12-source/patch/Buddy_R12_patch_part_05.b64 buddy-r12-source/patch/Buddy_R12_patch_part_06.b64 buddy-r12-source/patch/Buddy_R12_patch_part_07.b64 buddy-r12-source/patch/Buddy_R12_patch_part_08.b64 buddy-r12-source/patch/Buddy_R12_patch_part_09.b64 buddy-r12-source/patch/Buddy_R12_patch_part_10.b64 buddy-r12-source/patch/Buddy_R12_patch_part_11.b64 buddy-r12-source/patch/Buddy_R12_patch_part_12.b64 buddy-r12-source/patch/Buddy_R12_patch_part_13.b64 buddy-r12-source/patch/Buddy_R12_patch_part_14.b64 buddy-r12-source/patch/Buddy_R12_patch_part_15.b64 buddy-r12-source/patch/Buddy_R12_patch_part_16.b64 buddy-r12-source/patch/Buddy_R12_patch_part_17.b64 buddy-r12-source/patch/Buddy_R12_patch_part_18.b64 buddy-r12-source/patch/Buddy_R12_patch_part_19.b64 buddy-r12-source/patch/Buddy_R12_patch_part_20.b64 buddy-r12-source/patch/Buddy_R12_patch_part_21.b64 > "$RUNNER_TEMP/Buddy_R12.patch.xz.b64"
+          echo "1a6e5969383da1495053f4a95f39e4d8e5fe91958278f4aa41f114c2894899aa  $RUNNER_TEMP/Buddy_R12.patch.xz.b64" | sha256sum -c -
+          base64 --decode "$RUNNER_TEMP/Buddy_R12.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R12.patch.xz"
+          xz --test "$RUNNER_TEMP/Buddy_R12.patch.xz"
+          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R12.patch.xz" > "$RUNNER_TEMP/Buddy_R12.patch"
+          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12.patch"
+          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12.patch"
+          test -f "$PROJECT_DIR/CHANGELOG_R12.md"
+          test -f "$PROJECT_DIR/R12_POST_INSTALL_GUIDE.md"
           test -f "$PROJECT_DIR/CHANGELOG_R11.md"
           test -f "$PROJECT_DIR/R11_POST_INSTALL_GUIDE.md"
           echo "Buddy R11 source reconstructed and patch applied."
@@ -140,9 +149,9 @@ jobs:
           for path in paths:
               ET.parse(path)
           gradle = (root / "app/build.gradle.kts").read_text()
-          assert 'applicationId = "com.buddy.personalassistant.r11"' in gradle, "R11 must be side-by-side with R10"
-          assert "versionCode = 12" in gradle, "Unexpected version code"
-          assert 'versionName = "2.4.0-r11"' in gradle, "Unexpected version name"
+          assert 'applicationId = "com.buddy.personalassistant.r12"' in gradle, "R12 must be side-by-side with R10 and R11"
+          assert "versionCode = 13" in gradle, "Unexpected version code"
+          assert 'versionName = "2.5.0-r12"' in gradle, "Unexpected version name"
           print(f"Validated {len(paths)} XML files and R11 side-by-side identity.")
           PY
 
@@ -167,15 +176,15 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$DEBUG_APK"
           "$ZIPALIGN" -c 4 "$DEBUG_APK"
           "$ZIPALIGN" -c 4 "$RELEASE_APK"
-          "$AAPT" dump badging "$DEBUG_APK" | tee "$RUNNER_TEMP/buddy-r11-badging.txt"
-          grep -F "package: name='com.buddy.personalassistant.r11' versionCode='12' versionName='2.4.0-r11'" "$RUNNER_TEMP/buddy-r11-badging.txt"
+          "$AAPT" dump badging "$DEBUG_APK" | tee "$RUNNER_TEMP/buddy-r12-badging.txt"
+          grep -F "package: name='com.buddy.personalassistant.r12' versionCode='13' versionName='2.5.0-r12'" "$RUNNER_TEMP/buddy-r11-badging.txt"
           sha256sum "$DEBUG_APK" "$RELEASE_APK" > "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
           cat "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
 
       - name: Upload Buddy R11 APKs and test reports
         uses: actions/upload-artifact@v4
         with:
-          name: Buddy-R12-Base-Verification
+          name: Buddy-R12-APK
           path: |
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
