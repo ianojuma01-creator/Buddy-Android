@@ -103,6 +103,13 @@ jobs:
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz" > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch"
           patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Hotfix.patch"
           patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Hotfix.patch"
+          cat buddy-r11-source/chatcards/part-00.b64 buddy-r11-source/chatcards/part-01.b64 > "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz.b64"
+          echo "ad06e7f06f568f4812eafd63322c108e91a5c4b71e6954eaf74383712de25583  $RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz.b64" | sha256sum -c -
+          base64 --decode "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz"
+          xz --test "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz"
+          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz" > "$RUNNER_TEMP/Buddy_R11_ChatCards.patch"
+          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_ChatCards.patch"
+          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_ChatCards.patch"
           test -f "$PROJECT_DIR/CHANGELOG_R11.md"
           test -f "$PROJECT_DIR/R11_POST_INSTALL_GUIDE.md"
           echo "Buddy R11 source reconstructed and patch applied."
