@@ -96,8 +96,8 @@ jobs:
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz" > "$RUNNER_TEMP/Buddy_R11_Learning.patch"
           patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Learning.patch"
           patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Learning.patch"
-          cat buddy-r11-source/hotfix/part-00.b64 buddy-r11-source/hotfix/part-01.b64 buddy-r11-source/hotfix/part-02.b64 > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64"
-          echo "2b7306eeb33e295a1f9b3574dc8b1f77014c447ff4cf8d9b26ed10a345b60820  $RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64" | sha256sum -c -
+          cat buddy-r11-source/hotfix2/part-00.b64 buddy-r11-source/hotfix2/part-01.b64 buddy-r11-source/hotfix2/part-02.b64 buddy-r11-source/hotfix2/part-03.b64 > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64"
+          echo "e1ad5ed6c0d5ddc893f7124ab294edade3c468ada56cc9c987e94430dbb64692  $RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64" | sha256sum -c -
           base64 --decode "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz"
           xz --test "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz"
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz" > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch"
