@@ -96,6 +96,13 @@ jobs:
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz" > "$RUNNER_TEMP/Buddy_R11_Learning.patch"
           patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Learning.patch"
           patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Learning.patch"
+          cat buddy-r11-source/hotfix/part-00.b64 buddy-r11-source/hotfix/part-01.b64 buddy-r11-source/hotfix/part-02.b64 > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64"
+          echo "2b7306eeb33e295a1f9b3574dc8b1f77014c447ff4cf8d9b26ed10a345b60820  $RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64" | sha256sum -c -
+          base64 --decode "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz"
+          xz --test "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz"
+          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz" > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch"
+          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Hotfix.patch"
+          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Hotfix.patch"
           test -f "$PROJECT_DIR/CHANGELOG_R11.md"
           test -f "$PROJECT_DIR/R11_POST_INSTALL_GUIDE.md"
           echo "Buddy R11 source reconstructed and patch applied."
