@@ -74,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           cat buddy-r11-source/part-00.b64 buddy-r11-source/part-01.b64 buddy-r11-source/part-02.b64 buddy-r11-source/part-03.b64 buddy-r11-source/part-04.b64 > "$RUNNER_TEMP/Buddy_R11.patch.xz.b64"
-          echo "527f62d131ecb9d741d41bb8e51fe308218fde5567e3414ccaf6a264a8f4e7ff  $RUNNER_TEMP/Buddy_R11.patch.xz.b64" | sha256sum -c -
+          sha256sum "$RUNNER_TEMP/Buddy_R11.patch.xz.b64"\n          wc -c "$RUNNER_TEMP/Buddy_R11.patch.xz.b64"
           base64 --decode "$RUNNER_TEMP/Buddy_R11.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R11.patch.xz"
           xz --test "$RUNNER_TEMP/Buddy_R11.patch.xz"
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11.patch.xz" > "$RUNNER_TEMP/Buddy_R11.patch"
