@@ -117,8 +117,8 @@ jobs:
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R12.patch.xz" > "$RUNNER_TEMP/Buddy_R12.patch"
           patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12.patch"
           patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12.patch"
-          echo "b98a9e3f399a90d639047cf2edcd62e409bb8ef67ba0524d5a86d69a44e84c31  buddy-r12-source/hotfix/R12-Hotfix.patch.xz.b64" | sha256sum -c -
-          base64 --decode buddy-r12-source/hotfix/R12-Hotfix.patch.xz.b64 > "$RUNNER_TEMP/Buddy_R12_Hotfix.patch.xz"
+          echo "55d3dc9778684487e95abef422d8c291f84b54a354111e5e7ee11707c191c3ef  buddy-r12-source/hotfix/R12-Hotfix-v2.patch.xz.b64" | sha256sum -c -
+          base64 --decode buddy-r12-source/hotfix/R12-Hotfix-v2.patch.xz.b64 > "$RUNNER_TEMP/Buddy_R12_Hotfix.patch.xz"
           xz --test "$RUNNER_TEMP/Buddy_R12_Hotfix.patch.xz"
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R12_Hotfix.patch.xz" > "$RUNNER_TEMP/Buddy_R12_Hotfix.patch"
           patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12_Hotfix.patch"
