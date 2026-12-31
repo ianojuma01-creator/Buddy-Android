@@ -80,7 +80,7 @@ jobs:
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11.patch.xz" > "$RUNNER_TEMP/Buddy_R11.patch"
           patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11.patch"
           patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11.patch"
-          echo "5971846b00bc77fc11e7d36f3e45bd9f0206e814198963d5034d71dd0c21fbe1  buddy-r11-source/learning.patch.xz.b64" | sha256sum -c -
+          echo "49425ef2fa9c6d8f43b5a4c22c85e5556ecaaf4d086b8fe97c0d9d72c3a264ce  buddy-r11-source/learning.patch.xz.b64" | sha256sum -c -
           base64 --decode buddy-r11-source/learning.patch.xz.b64 > "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz"
           xz --test "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz"
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz" > "$RUNNER_TEMP/Buddy_R11_Learning.patch"
