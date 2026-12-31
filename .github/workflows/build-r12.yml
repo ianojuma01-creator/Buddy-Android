@@ -123,6 +123,13 @@ jobs:
           xz --decompress --stdout "$RUNNER_TEMP/Buddy_R12_Hotfix.patch.xz" > "$RUNNER_TEMP/Buddy_R12_Hotfix.patch"
           patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12_Hotfix.patch"
           patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12_Hotfix.patch"
+          cat buddy-r12-source/hotfix/R12-Hotfix-v3-part-00.b64 buddy-r12-source/hotfix/R12-Hotfix-v3-part-01.b64 buddy-r12-source/hotfix/R12-Hotfix-v3-part-02.b64 > "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz.b64"
+          echo "35aa0c44fb11543014efd734b4f2a0c209d293a27940d04eb54356ea0eb1cae4  $RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz.b64" | sha256sum -c -
+          base64 --decode "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz"
+          xz --test "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz"
+          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz" > "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch"
+          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch"
+          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch"
           test -f "$PROJECT_DIR/CHANGELOG_R12.md"
           test -f "$PROJECT_DIR/R12_POST_INSTALL_GUIDE.md"
           test -f "$PROJECT_DIR/CHANGELOG_R11.md"
