@@ -116,7 +116,14 @@ jobs:
           assert old_expected in test_text or new_expected in test_text, "Clarifying-player test expectation not found"
           test_text = test_text.replace(old_expected, new_expected, 1)
           media_test.write_text(test_text)
-          print("Applied reminder/activity, speech callback, media parsing and consistent player-label fixes.")
+
+          proguard = root / "app/proguard-rules.pro"
+          proguard_text = proguard.read_text()
+          optional_rules = """\n# These optional integrations are not shipped by Android or this text-only reader.\n-dontwarn com.gemalto.jp2.**\n-dontwarn javax.naming.**\n"""
+          if "-dontwarn com.gemalto.jp2.**" not in proguard_text:
+              proguard_text = proguard_text.rstrip() + optional_rules
+              proguard.write_text(proguard_text)
+          print("Applied reminder/activity, speech callback, media parsing, consistent player-label and optional PDF/JNDI R8 compatibility fixes.")
           PY
 
       - name: Validate Android XML and R12 package identity
