@@ -123,7 +123,57 @@ jobs:
           if "-dontwarn com.gemalto.jp2.**" not in proguard_text:
               proguard_text = proguard_text.rstrip() + optional_rules
               proguard.write_text(proguard_text)
-          print("Applied reminder/activity, speech callback, media parsing, consistent player-label and optional PDF/JNDI R8 compatibility fixes.")
+          # Use a direct Android permission check where lint cannot infer Buddy's wrapper guard.
+          sims = root / "app/src/main/java/com/buddy/personalassistant/platform/Sims.kt"
+          text = sims.read_text()
+          old_guard = "if (!Perms.granted(ctx, Manifest.permission.READ_PHONE_STATE)) return emptyList()"
+          new_guard = "if (ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return emptyList()"
+          assert text.count(old_guard) == 2, "Expected both guarded SIM lookup entry points"
+          text = text.replace(old_guard, new_guard)
+          sims.write_text(text)
+
+          wake = root / "app/src/main/java/com/buddy/personalassistant/platform/WakeService.kt"
+          text = wake.read_text()
+          if "import android.Manifest" not in text:
+              text = text.replace("package com.buddy.personalassistant.platform\n", "package com.buddy.personalassistant.platform\n\nimport android.Manifest", 1)
+          if "import android.content.pm.PackageManager" not in text:
+              text = text.replace("import android.content.Context\n", "import android.content.Context\nimport android.content.pm.PackageManager\n", 1)
+          text = text.replace("internal class MicReader {", "internal class MicReader(private val context: Context) {", 1)
+          open_start = "    fun open(): Boolean {\n        close()\n"
+          open_guard = "    fun open(): Boolean {\n        close()\n        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false\n"
+          assert open_start in text or open_guard in text, "MicReader open function not found"
+          text = text.replace(open_start, open_guard, 1)
+          text = text.replace("val mic = MicReader()", "val mic = MicReader(applicationContext)", 1)
+          text = text.replace("class EnrollmentRecorder(\n    private val onLevel:", "class EnrollmentRecorder(\n    private val context: Context,\n    private val onLevel:", 1)
+          text = text.replace("val mic = MicReader()", "val mic = MicReader(context.applicationContext)", 1)
+          assert "val mic = MicReader()" not in text, "A MicReader construction was not updated"
+          wake.write_text(text)
+
+          voice_ui = root / "app/src/main/java/com/buddy/personalassistant/ui/VoiceScreen.kt"
+          text = voice_ui.read_text()
+          call = "        val rec = EnrollmentRecorder(\n            onLevel ="
+          assert call in text or "        val rec = EnrollmentRecorder(\n            context = context,\n" in text, "Voice enrolment recorder construction not found"
+          text = text.replace(call, "        val rec = EnrollmentRecorder(\n            context = context,\n            onLevel =", 1)
+          voice_ui.write_text(text)
+
+          tile = root / "app/src/main/java/com/buddy/personalassistant/platform/BuddyWakeTileService.kt"
+          text = tile.read_text()
+          if "import android.os.Build" not in text:
+              text = text.replace("import android.service.quicksettings.Tile\n", "import android.os.Build\nimport android.service.quicksettings.Tile\n", 1)
+          old_subtitle = '            tile.subtitle = if (listening) "Listening" else "Paused"'
+          new_subtitle = '            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = if (listening) "Listening" else "Paused"'
+          assert old_subtitle in text or new_subtitle in text, "Quick Settings subtitle assignment not found"
+          text = text.replace(old_subtitle, new_subtitle, 1)
+          tile.write_text(text)
+
+          manifest = root / "app/src/main/AndroidManifest.xml"
+          text = manifest.read_text()
+          feature = '    <uses-feature android:name="android.hardware.telephony" android:required="false" />\n'
+          if 'android.hardware.telephony' not in text:
+              text = text.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n', '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n\n' + feature, 1)
+          manifest.write_text(text)
+          print("Applied guarded SIM/microphone access, API-guarded Quick Settings subtitle and optional telephony hardware declaration.")
+          print("Applied R12 reminder, speech, music parsing and optional PDF/JNDI R8 compatibility fixes.")
           PY
 
       - name: Validate Android XML and R12 package identity
