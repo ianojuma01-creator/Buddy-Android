@@ -61,6 +61,35 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Using exact uploaded R12 source: $PROJECT_DIR"
 
+      - name: Apply Android API compile fixes found in first CI pass
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          reminder = root / "app/src/main/java/com/buddy/personalassistant/platform/ReminderScheduler.kt"
+          text = reminder.read_text()
+          marker = "import com.buddy.personalassistant.R\n"
+          assert marker in text, "ReminderScheduler import insertion point not found"
+          if "import com.buddy.personalassistant.MainActivity" not in text:
+              text = text.replace(marker, "import com.buddy.personalassistant.MainActivity\n" + marker, 1)
+          reminder.write_text(text)
+
+          speech = root / "app/src/main/java/com/buddy/personalassistant/platform/Speech.kt"
+          text = speech.read_text()
+          listener = "internal class Listener(private val ctx: Context, private val data: LocalData) {\n"
+          assert listener in text, "Listener class declaration not found"
+          if "private val main = Handler(Looper.getMainLooper())" not in text.split(listener, 1)[1].split("fun start", 1)[0]:
+              text = text.replace(listener, listener + "    private val main = Handler(Looper.getMainLooper())\n", 1)
+          nullable = "override fun onSegmentResults(segmentResults: Bundle?)"
+          nonnullable = "override fun onSegmentResults(segmentResults: Bundle)"
+          assert nullable in text or nonnullable in text, "Segment callback declaration not found"
+          text = text.replace(nullable, nonnullable, 1)
+          speech.write_text(text)
+          print("Applied MainActivity import, Listener main-thread Handler and Android RecognitionListener Bundle signature fixes.")
+          PY
+
       - name: Validate Android XML and R12 package identity
         shell: bash
         run: |
@@ -68,12 +97,12 @@ jobs:
           python3 - "$PROJECT_DIR" <<'PY'
           import pathlib, sys, xml.etree.ElementTree as ET
           root = pathlib.Path(sys.argv[1])
-          manifest = root / "app/src/main/AndroidManifest.xml"
+          manifest = root / 'app/src/main/AndroidManifest.xml'
           ET.parse(manifest)
-          resources = sorted((root / "app/src/main/res").rglob("*.xml"))
+          resources = sorted((root / 'app/src/main/res').rglob('*.xml'))
           for path in resources:
               ET.parse(path)
-          gradle = (root / "app/build.gradle.kts").read_text()
+          gradle = (root / 'app/build.gradle.kts').read_text()
           assert 'applicationId = "com.buddy.personalassistant.r12"' in gradle
           assert "versionCode = 13" in gradle
           assert 'versionName = "2.5.0-r12"' in gradle
