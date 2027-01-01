@@ -1,22 +1,22 @@
 name: Build Buddy R12
 
 on:
-  push:
-    branches: [main, buddy-r11]
-    paths:
-      - 'buddy-r12-source/**'
-      - '.github/workflows/build-r12.yml'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Buddy_R12_Source.zip'
+      - '.github/workflows/build-r12.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: buddy-r12-build
+  group: buddy-android-r12-source-build
   cancel-in-progress: true
 
 jobs:
-  build:
+  android:
     name: Test and build Buddy R12
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -38,153 +38,65 @@ jobs:
           packages: ''
 
       - name: Install Android SDK packages
-        run: |
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.14.3
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
 
-      - name: Reconstruct the verified R10 base
+      - name: Extract uploaded Buddy R12 source
         shell: bash
         run: |
           set -euo pipefail
-          test -s Buddy_R9_Source.zip
-          unzip -t Buddy_R9_Source.zip
-          mkdir -p "$RUNNER_TEMP/buddy-r11"
-          unzip -q Buddy_R9_Source.zip -d "$RUNNER_TEMP/buddy-r11"
-          PROJECT_DIR="$RUNNER_TEMP/buddy-r11/Buddy_R9_Source"
+          test -s "$GITHUB_WORKSPACE/Buddy_R12_Source.zip"
+          unzip -t "$GITHUB_WORKSPACE/Buddy_R12_Source.zip"
+          mkdir -p "$RUNNER_TEMP/buddy-r12-source"
+          unzip -q "$GITHUB_WORKSPACE/Buddy_R12_Source.zip" -d "$RUNNER_TEMP/buddy-r12-source"
+          PROJECT_DIR="$RUNNER_TEMP/buddy-r12-source/Buddy_R12_Source"
           test -f "$PROJECT_DIR/settings.gradle.kts"
-          cat buddy-r10-source/part-0.b64 buddy-r10-source/part-1.b64 buddy-r10-source/part-2.b64 buddy-r10-source/part-3.b64 buddy-r10-source/part-4.b64 > "$RUNNER_TEMP/Buddy_R10.patch.xz.b64"
-          echo "7571893e3ed555a9a7ae8ff4104c8a6d60db22cb3b8c994d0a1f75702af83642  $RUNNER_TEMP/Buddy_R10.patch.xz.b64" | sha256sum -c -
-          base64 --decode "$RUNNER_TEMP/Buddy_R10.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R10.patch.xz"
-          xz --test "$RUNNER_TEMP/Buddy_R10.patch.xz"
-          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R10.patch.xz" > "$RUNNER_TEMP/Buddy_R10.patch"
-          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R10.patch"
-          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R10.patch"
-          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < buddy-r10-source/agenda-topic-fix.patch
-          patch --batch -p1 -d "$PROJECT_DIR" < buddy-r10-source/agenda-topic-fix.patch
-          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < buddy-r10-source/show-tasks-navigation-fix.patch
-          patch --batch -p1 -d "$PROJECT_DIR" < buddy-r10-source/show-tasks-navigation-fix.patch
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          test -f "$PROJECT_DIR/scripts/validate_r12.py"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Using exact uploaded R12 source: $PROJECT_DIR"
 
-      - name: Reconstruct and apply Buddy R11 changes
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat buddy-r11-source/part-00.b64 buddy-r11-source/part-01-gap.b64 buddy-r11-source/part-02.b64 buddy-r11-source/part-03.b64 buddy-r11-source/part-04.b64 > "$RUNNER_TEMP/Buddy_R11.patch.xz.b64"
-          echo "527f62d131ecb9d741d41bb8e51fe308218fde5567e3414ccaf6a264a8f4e7ff  $RUNNER_TEMP/Buddy_R11.patch.xz.b64" | sha256sum -c -
-          base64 --decode "$RUNNER_TEMP/Buddy_R11.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R11.patch.xz"
-          xz --test "$RUNNER_TEMP/Buddy_R11.patch.xz"
-          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11.patch.xz" > "$RUNNER_TEMP/Buddy_R11.patch"
-          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11.patch"
-          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11.patch"
-          python3 - "$PROJECT_DIR" <<'PY'
-          import pathlib, sys
-          p = pathlib.Path(sys.argv[1]) / "app/src/main/java/com/buddy/personalassistant/core/Utilities.kt"
-          text = p.read_text()
-          old = '        val artistAt = n.indexOf("by", play + 1).takeIf { it > play } ?: -1\n'
-          new = '        val byOffset = n.subList(play + 1, n.size).indexOf("by")\n        val artistAt = if (byOffset >= 0) play + 1 + byOffset else -1\n'
-          assert old in text, "Expected R11 music parser line not found"
-          p.write_text(text.replace(old, new))
-          PY
-          cat buddy-r11-source/learning/part-00.b64 buddy-r11-source/learning/part-01.b64 buddy-r11-source/learning/part-02.b64 buddy-r11-source/learning/part-03.b64 buddy-r11-source/learning/part-04.b64 > "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz.b64"
-          echo "748cc5735c8e232cd9ffd2036fdfd8090d65991b4cb3517d718d9e699568bd5c  $RUNNER_TEMP/Buddy_R11_Learning.patch.xz.b64" | sha256sum -c -
-          base64 --decode "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz"
-          xz --test "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz"
-          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_Learning.patch.xz" > "$RUNNER_TEMP/Buddy_R11_Learning.patch"
-          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Learning.patch"
-          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Learning.patch"
-          cat buddy-r11-source/hotfix2/part-00.b64 buddy-r11-source/hotfix2/part-01.b64 buddy-r11-source/hotfix2/part-02.b64 buddy-r11-source/hotfix2/part-03.b64 > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64"
-          echo "e1ad5ed6c0d5ddc893f7124ab294edade3c468ada56cc9c987e94430dbb64692  $RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64" | sha256sum -c -
-          base64 --decode "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz"
-          xz --test "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz"
-          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_Hotfix.patch.xz" > "$RUNNER_TEMP/Buddy_R11_Hotfix.patch"
-          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Hotfix.patch"
-          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_Hotfix.patch"
-          cat buddy-r11-source/chatcards/part-00.b64 buddy-r11-source/chatcards/part-01.b64 > "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz.b64"
-          echo "ad06e7f06f568f4812eafd63322c108e91a5c4b71e6954eaf74383712de25583  $RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz.b64" | sha256sum -c -
-          base64 --decode "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz"
-          xz --test "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz"
-          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R11_ChatCards.patch.xz" > "$RUNNER_TEMP/Buddy_R11_ChatCards.patch"
-          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_ChatCards.patch"
-          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R11_ChatCards.patch"
-          cat buddy-r12-source/patch/Buddy_R12_patch_part_00.b64 buddy-r12-source/patch/Buddy_R12_patch_part_01.b64 buddy-r12-source/patch/Buddy_R12_patch_part_02.b64 buddy-r12-source/patch/Buddy_R12_patch_part_03.b64 buddy-r12-source/patch/Buddy_R12_patch_part_04.b64 buddy-r12-source/patch/Buddy_R12_patch_part_05.b64 buddy-r12-source/patch/Buddy_R12_patch_part_06.b64 buddy-r12-source/patch/Buddy_R12_patch_part_07.b64 buddy-r12-source/patch/Buddy_R12_patch_part_08.b64 buddy-r12-source/patch/Buddy_R12_patch_part_09.b64 buddy-r12-source/patch/Buddy_R12_patch_part_10.b64 buddy-r12-source/patch/Buddy_R12_patch_part_11.b64 buddy-r12-source/patch/Buddy_R12_patch_part_12.b64 buddy-r12-source/patch/Buddy_R12_patch_part_13.b64 buddy-r12-source/patch/Buddy_R12_patch_part_14.b64 buddy-r12-source/patch/Buddy_R12_patch_part_15.b64 buddy-r12-source/patch/Buddy_R12_patch_part_16.b64 buddy-r12-source/patch/Buddy_R12_patch_part_17.b64 buddy-r12-source/patch/Buddy_R12_patch_part_18.b64 buddy-r12-source/patch/Buddy_R12_patch_part_19.b64 buddy-r12-source/patch/Buddy_R12_patch_part_20.b64 buddy-r12-source/patch/Buddy_R12_patch_part_21.b64 > "$RUNNER_TEMP/Buddy_R12.patch.xz.b64"
-          echo "1a6e5969383da1495053f4a95f39e4d8e5fe91958278f4aa41f114c2894899aa  $RUNNER_TEMP/Buddy_R12.patch.xz.b64" | sha256sum -c -
-          base64 --decode "$RUNNER_TEMP/Buddy_R12.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R12.patch.xz"
-          xz --test "$RUNNER_TEMP/Buddy_R12.patch.xz"
-          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R12.patch.xz" > "$RUNNER_TEMP/Buddy_R12.patch"
-          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12.patch"
-          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12.patch"
-          echo "55d3dc9778684487e95abef422d8c291f84b54a354111e5e7ee11707c191c3ef  buddy-r12-source/hotfix/R12-Hotfix-v2.patch.xz.b64" | sha256sum -c -
-          base64 --decode buddy-r12-source/hotfix/R12-Hotfix-v2.patch.xz.b64 > "$RUNNER_TEMP/Buddy_R12_Hotfix.patch.xz"
-          xz --test "$RUNNER_TEMP/Buddy_R12_Hotfix.patch.xz"
-          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R12_Hotfix.patch.xz" > "$RUNNER_TEMP/Buddy_R12_Hotfix.patch"
-          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12_Hotfix.patch"
-          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12_Hotfix.patch"
-          cat buddy-r12-source/hotfix/R12-Hotfix-v3-part-00.b64 buddy-r12-source/hotfix/R12-Hotfix-v3-part-01.b64 buddy-r12-source/hotfix/R12-Hotfix-v3-part-02.b64 > "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz.b64"
-          echo "35aa0c44fb11543014efd734b4f2a0c209d293a27940d04eb54356ea0eb1cae4  $RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz.b64" | sha256sum -c -
-          base64 --decode "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz.b64" > "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz"
-          xz --test "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz"
-          xz --decompress --stdout "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch.xz" > "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch"
-          patch --batch --dry-run -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch"
-          patch --batch -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/Buddy_R12_Hotfix_v3.patch"
-          test -f "$PROJECT_DIR/CHANGELOG_R12.md"
-          test -f "$PROJECT_DIR/R12_POST_INSTALL_GUIDE.md"
-          test -f "$PROJECT_DIR/CHANGELOG_R11.md"
-          test -f "$PROJECT_DIR/R11_POST_INSTALL_GUIDE.md"
-          echo "Buddy R11 source reconstructed and patch applied."
-
-      - name: Archive reconstructed R11 source for R12 engineering
-        shell: bash
-        run: |
-          set -euo pipefail
-          zip -qr "$RUNNER_TEMP/Buddy-R11-Source-Snapshot.zip" "$PROJECT_DIR"
-          unzip -t "$RUNNER_TEMP/Buddy-R11-Source-Snapshot.zip"
-
-      - name: Upload reconstructed R11 source snapshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: Buddy-R11-Source-Snapshot
-          path: ${{ runner.temp }}/Buddy-R11-Source-Snapshot.zip
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Validate Android XML and version identity
+      - name: Validate Android XML and R12 package identity
         shell: bash
         run: |
           set -euo pipefail
           python3 - "$PROJECT_DIR" <<'PY'
           import pathlib, sys, xml.etree.ElementTree as ET
           root = pathlib.Path(sys.argv[1])
-          paths = [root / "app/src/main/AndroidManifest.xml", *sorted((root / "app/src/main/res").rglob("*.xml"))]
-          for path in paths:
+          manifest = root / "app/src/main/AndroidManifest.xml"
+          ET.parse(manifest)
+          resources = sorted((root / "app/src/main/res").rglob("*.xml"))
+          for path in resources:
               ET.parse(path)
           gradle = (root / "app/build.gradle.kts").read_text()
-          assert 'applicationId = "com.buddy.personalassistant.r12"' in gradle, "R12 must be side-by-side with R10 and R11"
-          assert "versionCode = 13" in gradle, "Unexpected version code"
-          assert 'versionName = "2.5.0-r12"' in gradle, "Unexpected version name"
-          print(f"Validated {len(paths)} XML files and R11 side-by-side identity.")
+          assert 'applicationId = "com.buddy.personalassistant.r12"' in gradle
+          assert "versionCode = 13" in gradle
+          assert 'versionName = "2.5.0-r12"' in gradle
+          print(f"R12 identity and {len(resources) + 1} Android XML files validated.")
           PY
+          python3 "$PROJECT_DIR/scripts/validate_r12.py" "$PROJECT_DIR"
 
-      - name: Run unit tests and build debug/release APKs
+      - name: Verify pinned PDF crypto dependencies
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest assembleDebug assembleRelease
+          for artifact in bcprov-jdk15to18 bcpkix-jdk15to18 bcutil-jdk15to18; do
+            gradle --no-daemon :app:dependencyInsight --dependency "$artifact" --configuration debugRuntimeClasspath | tee "$RUNNER_TEMP/$artifact.txt"
+            grep -F "org.bouncycastle:$artifact:1.87" "$RUNNER_TEMP/$artifact.txt"
+          done
 
-      - name: Upload R12 unit-test diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Buddy-R12-Test-Reports
-          path: |
-            ${{ env.PROJECT_DIR }}/app/build/test-results/testDebugUnitTest/*.xml
-            ${{ env.PROJECT_DIR }}/app/build/reports/tests/testDebugUnitTest/**
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Run tests, lint and build debug/release APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest lintDebug assembleDebug assembleRelease
 
       - name: Verify APK signature, alignment, package identity and checksums
         shell: bash
@@ -201,18 +113,20 @@ jobs:
           "$ZIPALIGN" -c 4 "$DEBUG_APK"
           "$ZIPALIGN" -c 4 "$RELEASE_APK"
           "$AAPT" dump badging "$DEBUG_APK" | tee "$RUNNER_TEMP/buddy-r12-badging.txt"
-          grep -F "package: name='com.buddy.personalassistant.r12' versionCode='13' versionName='2.5.0-r12'" "$RUNNER_TEMP/buddy-r11-badging.txt"
+          grep -F "package: name='com.buddy.personalassistant.r12' versionCode='13' versionName='2.5.0-r12'" "$RUNNER_TEMP/buddy-r12-badging.txt"
           sha256sum "$DEBUG_APK" "$RELEASE_APK" > "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
           cat "$PROJECT_DIR/app/build/outputs/apk/SHA256SUMS.txt"
 
-      - name: Upload Buddy R11 APKs and test reports
+      - name: Upload Buddy R12 APK and test reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Buddy-R12-APK
+          name: Buddy-R12-Android-APKs
           path: |
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/SHA256SUMS.txt
             ${{ env.PROJECT_DIR }}/app/build/test-results/testDebugUnitTest/*.xml
-          if-no-files-found: error
+            ${{ env.PROJECT_DIR }}/app/build/reports/tests/testDebugUnitTest/**
+          if-no-files-found: warn
           retention-days: 30
