@@ -108,7 +108,15 @@ jobs:
           assert old in text or new in text, "Media parser player result point not found"
           text = text.replace(old, new, 1)
           media.write_text(text)
-          print("Applied reminder/activity, speech Handler/callback and music title/player normalisation fixes.")
+
+          media_test = root / "app/src/test/java/com/buddy/personalassistant/core/MediaCommandParserTest.kt"
+          test_text = media_test.read_text()
+          old_expected = 'MediaRequest("Vicky", "Musa", "music")'
+          new_expected = 'MediaRequest("Vicky", "Musa", "Music")'
+          assert old_expected in test_text or new_expected in test_text, "Clarifying-player test expectation not found"
+          test_text = test_text.replace(old_expected, new_expected, 1)
+          media_test.write_text(test_text)
+          print("Applied reminder/activity, speech callback, media parsing and consistent player-label fixes.")
           PY
 
       - name: Validate Android XML and R12 package identity
