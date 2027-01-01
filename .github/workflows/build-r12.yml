@@ -61,7 +61,7 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Using exact uploaded R12 source: $PROJECT_DIR"
 
-      - name: Apply Android API compile fixes found in first CI pass
+      - name: Apply Android compile and music-parser fixes found in CI
         shell: bash
         run: |
           set -euo pipefail
@@ -87,7 +87,28 @@ jobs:
           assert nullable in text or nonnullable in text, "Segment callback declaration not found"
           text = text.replace(nullable, nonnullable, 1)
           speech.write_text(text)
-          print("Applied MainActivity import, Listener main-thread Handler and Android RecognitionListener Bundle signature fixes.")
+
+          media = root / "app/src/main/java/com/buddy/personalassistant/core/MediaCommandParser.kt"
+          text = media.read_text()
+          filler = '        query = query.replace(Regex("(?i)^(?:the )?(?:song|track) called "), "")\n'
+          assert filler in text, "Media parser query-cleanup point not found"
+          extra = '            .replace(Regex("(?i)\\\\s+(?:song|track)(?=\\\\s+by\\\\s+)"), "")\n'
+          if extra.strip() not in text:
+              text = text.replace(filler, filler + extra, 1)
+          old = '        return MediaRequest(title, artist, player?.trim()?.takeIf { it.isNotBlank() })'
+          new = '''        val rawPlayer = player?.trim()?.takeIf { it.isNotBlank() }
+                  val normalizedPlayer = when (rawPlayer?.lowercase()) {
+                      "music" -> "Music"
+                      "spotify" -> "Spotify"
+                      "vlc" -> "VLC"
+                      "youtube music" -> "YouTube Music"
+                      else -> rawPlayer
+                  }
+                  return MediaRequest(title, artist, normalizedPlayer)'''
+          assert old in text or new in text, "Media parser player result point not found"
+          text = text.replace(old, new, 1)
+          media.write_text(text)
+          print("Applied reminder/activity, speech Handler/callback and music title/player normalisation fixes.")
           PY
 
       - name: Validate Android XML and R12 package identity
