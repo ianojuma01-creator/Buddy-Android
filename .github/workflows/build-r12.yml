@@ -161,7 +161,25 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest lintDebug assembleDebug assembleRelease
+          set +e
+          gradle --no-daemon --stacktrace --warning-mode all clean testDebugUnitTest lintDebug assembleDebug assembleRelease 2>&1 | tee "$RUNNER_TEMP/buddy-r12-gradle.log"
+          build_status=${PIPESTATUS[0]}
+          set -e
+          if [[ "$build_status" -ne 0 ]]; then
+            echo "----- Lint diagnostic files -----"
+            find "$PROJECT_DIR/app/build" -type f \( -iname '*lint*results*' -o -iname 'lint-results*.txt' \) -print
+            for report in \
+              "$PROJECT_DIR/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt" \
+              "$PROJECT_DIR/app/build/reports/lint-results-debug.txt"; do
+              if [[ -f "$report" ]]; then
+                echo "----- $report -----"
+                cat "$report"
+              fi
+            done
+            echo "----- Relevant build errors -----"
+            grep -E 'Error:|ERROR:|Missing class|FAILED|What went wrong' "$RUNNER_TEMP/buddy-r12-gradle.log" | tail -n 120 || true
+          fi
+          exit "$build_status"
 
       - name: Verify APK signature, alignment, package identity and checksums
         shell: bash
